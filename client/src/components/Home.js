@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import axios from 'axios';
@@ -8,10 +8,67 @@ const Home = () => {
   const [selectedFile, setSelectedFile] = useState(null);
   const [contractText, setContractText] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [progress, setProgress] = useState(0); // 进度条状态
   // 合同起草相关状态
   const [contractType, setContractType] = useState('');
   const [contractRequirements, setContractRequirements] = useState('');
   const navigate = useNavigate();
+  const progressIntervalRef = useRef(null); // 用于保存进度条定时器引用
+  
+  // 模拟进度条函数 - 修改为70秒内平均推进
+  const startProgress = () => {
+    setProgress(0);
+    // 清除之前可能存在的定时器
+    if (progressIntervalRef.current) {
+      clearInterval(progressIntervalRef.current);
+    }
+    
+    // 目标时间：70秒
+    const totalDuration = 70000; // 毫秒
+    // 目标进度：95%（保留5%给最终完成）
+    const targetProgress = 95;
+    // 定时器间隔：100毫秒（提供流畅的动画效果）
+    const intervalMs = 100;
+    // 每次增加的进度值：目标进度 / (总时间 / 间隔时间)
+    const progressIncrement = targetProgress / (totalDuration / intervalMs);
+    
+    // 设置定时器来实现均匀进度
+    progressIntervalRef.current = setInterval(() => {
+      setProgress(prevProgress => {
+        const newProgress = prevProgress + progressIncrement;
+        return newProgress < targetProgress ? newProgress : targetProgress;
+      });
+    }, intervalMs);
+  };
+  
+  // 完成进度条
+  const completeProgress = () => {
+    if (progressIntervalRef.current) {
+      clearInterval(progressIntervalRef.current);
+      progressIntervalRef.current = null;
+    }
+    setProgress(100);
+    // 短暂显示100%后重置进度条
+    setTimeout(() => setProgress(0), 500);
+  };
+  
+  // 重置进度条
+  const resetProgress = () => {
+    if (progressIntervalRef.current) {
+      clearInterval(progressIntervalRef.current);
+      progressIntervalRef.current = null;
+    }
+    setProgress(0);
+  };
+  
+  // 组件卸载时清除定时器
+  useEffect(() => {
+    return () => {
+      if (progressIntervalRef.current) {
+        clearInterval(progressIntervalRef.current);
+      }
+    };
+  }, []);
 
   const handleFileChange = (e) => {
     const file = e.target.files[0];
@@ -35,6 +92,7 @@ const Home = () => {
     }
 
     setIsLoading(true);
+    startProgress(); // 开始进度条
     const formData = new FormData();
     formData.append('contract', selectedFile);
 
@@ -46,6 +104,7 @@ const Home = () => {
       });
 
       if (response.data.success) {
+        completeProgress(); // 完成进度条
         // 保存结果到sessionStorage
         sessionStorage.setItem('reviewResult', response.data.analysis);
         sessionStorage.setItem('resultType', 'review');
@@ -54,6 +113,7 @@ const Home = () => {
     } catch (error) {
       toast.error(error.response?.data?.error || '文件处理失败，请重试');
       console.error('上传错误:', error);
+      resetProgress(); // 重置进度条
     } finally {
       setIsLoading(false);
     }
@@ -66,6 +126,7 @@ const Home = () => {
     }
 
     setIsLoading(true);
+    startProgress(); // 开始进度条
 
     try {
       const response = await axios.post('/api/review/text', {
@@ -73,6 +134,7 @@ const Home = () => {
       });
 
       if (response.data.success) {
+        completeProgress(); // 完成进度条
         // 保存结果到sessionStorage
         sessionStorage.setItem('reviewResult', response.data.analysis);
         sessionStorage.setItem('resultType', 'review');
@@ -81,6 +143,7 @@ const Home = () => {
     } catch (error) {
       toast.error(error.response?.data?.error || '文本处理失败，请重试');
       console.error('文本提交错误:', error);
+      resetProgress(); // 重置进度条
     } finally {
       setIsLoading(false);
     }
@@ -99,6 +162,7 @@ const Home = () => {
     }
 
     setIsLoading(true);
+    startProgress(); // 开始进度条
 
     try {
       const response = await axios.post('/api/review/draft', {
@@ -107,6 +171,7 @@ const Home = () => {
       });
 
       if (response.data.success) {
+        completeProgress(); // 完成进度条
         // 保存结果到sessionStorage
         sessionStorage.setItem('reviewResult', response.data.contract);
         sessionStorage.setItem('resultType', 'draft');
@@ -115,6 +180,7 @@ const Home = () => {
     } catch (error) {
       toast.error(error.response?.data?.error || '合同起草失败，请重试');
       console.error('合同起草错误:', error);
+      resetProgress(); // 重置进度条
     } finally {
       setIsLoading(false);
     }
@@ -127,16 +193,8 @@ const Home = () => {
           <h1>AI合同起草和审核系统</h1>
           <p>基于DeepSeek API的智能合同服务平台</p>
         </div>
-        <button 
-          className="settings-btn"
-          onClick={() => navigate('/admin/login')}
-        >
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <circle cx="12" cy="12" r="3"></circle>
-            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
-          </svg>
-          系统设置
-        </button>
+        {/* 系统设置按钮已移除，但保留通过直接URL访问系统设置的功能 */}
+        {/* 用户仍可通过访问 /admin/login 路径进入系统设置登录页 */}
       </header>
 
       <main className="main-content">
@@ -197,13 +255,21 @@ const Home = () => {
                   )}
                 </label>
               </div>
-              <button 
-                className="submit-btn"
-                onClick={handleUpload}
-                disabled={isLoading || !selectedFile}
-              >
-                {isLoading ? '处理中...' : '开始审核'}
-              </button>
+              <div style={{ width: '100%', maxWidth: '300px', margin: '2rem auto 0' }}>
+                <button 
+                  className="submit-btn"
+                  onClick={handleUpload}
+                  disabled={isLoading || !selectedFile}
+                  style={{ width: '100%', marginBottom: '0.5rem' }}
+                >
+                  {isLoading ? '处理中...' : '开始审核'}
+                </button>
+                {isLoading && (
+                  <div className="progress-container">
+                    <div className="progress-bar" style={{ width: `${progress}%` }}></div>
+                  </div>
+                )}
+              </div>
             </div>
           ) : activeTab === 'paste' ? (
             <div id="contract-text-section">
@@ -215,13 +281,21 @@ const Home = () => {
                 className="text-area"
                 rows={15}
               />
-              <button 
-                className="submit-btn"
-                onClick={handleTextSubmit}
-                disabled={isLoading || !contractText.trim()}
-              >
-                {isLoading ? '处理中...' : '开始审核'}
-              </button>
+              <div style={{ width: '100%', margin: '2rem 0 0 0' }}>
+                <button 
+                  className="submit-btn"
+                  onClick={handleTextSubmit}
+                  disabled={isLoading || !contractText.trim()}
+                  style={{ width: '100%', marginBottom: '0.5rem' }}
+                >
+                  {isLoading ? '处理中...' : '开始审核'}
+                </button>
+                {isLoading && (
+                  <div className="progress-container">
+                    <div className="progress-bar" style={{ width: `${progress}%` }}></div>
+                  </div>
+                )}
+              </div>
             </div>
           ) : (
             <div className="draft-section">
@@ -249,13 +323,21 @@ const Home = () => {
                 </div>
               </div>
               
-              <button 
-                className="submit-btn"
-                onClick={handleDraftContract}
-                disabled={isLoading || !contractType.trim() || !contractRequirements.trim()}
-              >
-                {isLoading ? '起草中...' : '生成合同模板'}
-              </button>
+              <div style={{ width: '100%', margin: '2rem 0 0 0' }}>
+                <button 
+                  className="submit-btn"
+                  onClick={handleDraftContract}
+                  disabled={isLoading || !contractType.trim() || !contractRequirements.trim()}
+                  style={{ width: '100%', marginBottom: '0.5rem' }}
+                >
+                  {isLoading ? '起草中...' : '生成合同模板'}
+                </button>
+                {isLoading && (
+                  <div className="progress-container">
+                    <div className="progress-bar" style={{ width: `${progress}%` }}></div>
+                  </div>
+                )}
+              </div>
             </div>
           )}
         </div>
@@ -475,6 +557,23 @@ const Home = () => {
         .submit-btn:disabled {
           opacity: 0.6;
           cursor: not-allowed;
+        }
+        
+        /* 进度条样式 */
+        .progress-container {
+          width: 100%;
+          height: 6px;
+          background-color: #e0e0e0;
+          border-radius: 3px;
+          overflow: hidden;
+          margin-top: 0.5rem;
+        }
+        
+        .progress-bar {
+          height: 100%;
+          background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+          border-radius: 3px;
+          transition: width 0.3s ease;
         }
         
         .footer {
